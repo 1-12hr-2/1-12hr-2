@@ -1,0 +1,44 @@
+name: Atualizar gráfico
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-grafico
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TZ: America/Sao_Paulo
+      RAMO: 12hr/grafico
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Gerar o gráfico
+        run: python3 .github/gerar_contribuicoes.py "$RUNNER_TEMP/contributions.svg"
+
+      # O gráfico fica num ramo separado, sempre com um commit só: assim a
+      # atualização não conta como contribuição e não enche o histórico.
+      - name: Publicar se mudou
+        run: |
+          if git fetch -q --depth=1 origin "$RAMO" 2>/dev/null &&
+             git show FETCH_HEAD:contributions.svg | cmp -s - "$RUNNER_TEMP/contributions.svg"; then
+            echo "Nada mudou."
+            exit 0
+          fi
+          git config user.name "1-12hr-2"
+          git config user.email "151566056+1-12hr-2@users.noreply.github.com"
+          git checkout -q --orphan grafico-novo
+          git rm -rfq .
+          cp "$RUNNER_TEMP/contributions.svg" .
+          git add contributions.svg
+          git commit -qm "Atualiza o gráfico de contribuições"
+          git push -q --force origin "HEAD:refs/heads/$RAMO"
