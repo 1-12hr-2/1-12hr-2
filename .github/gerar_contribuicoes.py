@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera o contributions.svg: barra do ano em relação ao anterior e contribuições do último ano.
+"""Gera o contributions.svg: barra do ano em relação ao anterior e contribuições do ano anterior.
 
 Precisa do gh instalado e logado. Uso: python3 gerar_contribuicoes.py [destino.svg]
 """
@@ -10,11 +10,9 @@ from datetime import date
 from pathlib import Path
 
 USUARIO = "1-12hr-2"
-CONSULTA = """query($login: String!) { user(login: $login) { contributionsCollection {
-  contributionCalendar { totalContributions weeks { contributionDays {
-    date weekday contributionCount contributionLevel } } } } } }"""
-CONSULTA_ANO = """query($login: String!, $de: DateTime!, $ate: DateTime!) { user(login: $login) {
-  contributionsCollection(from: $de, to: $ate) { contributionCalendar { totalContributions } } } }"""
+CONSULTA = """query($login: String!, $de: DateTime!, $ate: DateTime!) { user(login: $login) {
+  contributionsCollection(from: $de, to: $ate) { contributionCalendar { totalContributions weeks {
+    contributionDays { date weekday contributionCount contributionLevel } } } } } }"""
 CORES = {
     "NONE": "#1b212b",
     "FIRST_QUARTILE": "#1757ac",
@@ -27,16 +25,13 @@ CELULA, PASSO, X0, Y0, LARGURA, ALTURA = 12, 15, 46, 136, 860, 282
 MARGEM, BARRA_Y, BARRA_H, TITULO_Y = 20, 42, 14, 94
 
 
-def consultar(consulta, **variaveis):
-    comando = ["gh", "api", "graphql", "-f", f"query={consulta}", "-f", f"login={USUARIO}"]
-    for nome, valor in variaveis.items():
-        comando += ["-f", f"{nome}={valor}"]
-    saida = subprocess.run(comando, check=True, capture_output=True, text=True).stdout
+def consultar(ano):
+    saida = subprocess.run(
+        ["gh", "api", "graphql", "-f", f"query={CONSULTA}", "-f", f"login={USUARIO}",
+         "-f", f"de={ano}-01-01T00:00:00Z", "-f", f"ate={ano}-12-31T23:59:59Z"],
+        check=True, capture_output=True, text=True,
+    ).stdout
     return json.loads(saida)["data"]["user"]["contributionsCollection"]["contributionCalendar"]
-
-
-def total_do_ano(ano):
-    return consultar(CONSULTA_ANO, de=f"{ano}-01-01T00:00:00Z", ate=f"{ano}-12-31T23:59:59Z")["totalContributions"]
 
 
 def barra(atual, anterior):
@@ -58,11 +53,11 @@ def barra(atual, anterior):
     ]
 
 
-def desenhar(calendario, atual, anterior):
+def desenhar(calendario, ano, atual):
     semanas = calendario["weeks"]
-    total = f"{calendario['totalContributions']:,}".replace(",", ".")
-    ultimo = date.fromisoformat(semanas[-1]["contributionDays"][-1]["date"])
-    titulo = f"{total} contribuições no último ano"
+    anterior = calendario["totalContributions"]
+    total = f"{anterior:,}".replace(",", ".")
+    titulo = f"{total} contribuições em {ano}"
     p = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {LARGURA} {ALTURA}" '
         f'width="{LARGURA}" height="{ALTURA}" role="img" aria-label="{titulo}">',
@@ -75,7 +70,6 @@ def desenhar(calendario, atual, anterior):
         "@media(prefers-reduced-motion:reduce){.s,.b{animation:none}.l{display:none}}</style>",
         f'<rect x=".5" y=".5" width="{LARGURA - 1}" height="{ALTURA - 1}" rx="10" fill="#0d1117" stroke="#3d444d"/>',
         f'<text class="t" x="20" y="{TITULO_Y}">{titulo}</text>',
-        f'<text x="{LARGURA - 20}" y="{TITULO_Y}" text-anchor="end">até {ultimo:%d/%m/%Y}</text>',
     ]
     p += barra(atual, anterior)
     for dia, nome in ((1, "seg"), (3, "qua"), (5, "sex")):
@@ -114,5 +108,5 @@ def desenhar(calendario, atual, anterior):
 if __name__ == "__main__":
     destino = Path(sys.argv[1] if len(sys.argv) > 1 else "contributions.svg")
     ano = date.today().year
-    destino.write_text(desenhar(consultar(CONSULTA), total_do_ano(ano), total_do_ano(ano - 1)), encoding="utf-8")
+    destino.write_text(desenhar(consultar(ano - 1), ano - 1, consultar(ano)["totalContributions"]), encoding="utf-8")
     print(f"Gerado: {destino}")
