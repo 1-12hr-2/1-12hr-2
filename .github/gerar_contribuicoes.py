@@ -40,10 +40,12 @@ def total_do_ano(ano):
 
 
 def barra(atual, anterior):
+    # Ao bater a meta, a barra e os números travam em 100%.
+    atual = min(atual, anterior)
     parte = atual / anterior if anterior else 1
-    pct = f"{parte * 100:.1f}".replace(".", ",") + "%"
+    pct = "100%" if parte == 1 else f"{int(parte * 1000) / 10:.1f}".replace(".", ",") + "%"
     total = LARGURA - 2 * MARGEM
-    cheio = max(BARRA_H, min(1, parte) * total) if atual else 0
+    cheio = max(BARRA_H, parte * total) if atual else 0
     medidas = f'x="{MARGEM}" y="{BARRA_Y}" height="{BARRA_H}"'
     return [
         '<defs><linearGradient id="g"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
