@@ -40,9 +40,8 @@ def total_do_ano(ano):
 
 
 def barra(atual, anterior):
-    # Ao bater a meta, a barra e os números travam em 100%.
-    atual = min(atual, anterior)
-    parte = atual / anterior if anterior else 1
+    # A porcentagem e a barra travam em 100%; a contagem continua subindo.
+    parte = min(1, atual / anterior) if anterior else 1
     pct = "100%" if parte == 1 else f"{int(parte * 1000) / 10:.1f}".replace(".", ",") + "%"
     total = LARGURA - 2 * MARGEM
     cheio = max(BARRA_H, parte * total) if atual else 0
